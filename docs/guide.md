@@ -26,5 +26,23 @@ Use one of those markers if you need the reverse conversion. Names generated
 with different word lists may not decode to the same value, so keep the
 package's word list consistent wherever you exchange names.
 
+## Use words in another language
+
+Pass the same ordered list to both functions. For example, these Japanese words
+let you name a post without changing the default English vocabulary.
+
+```python
+from random_names.make_name import number_from_name, number_to_name
+
+words = ("空", "海", "森", "月")
+name = number_to_name(9, "記事", "a", words=words)
+assert name == "記事_a_海_森"
+assert number_from_name(name, words=words) == 9
+```
+
+Supply at least two distinct, nonempty words without underscores. Shorter lists
+produce longer names. Keep the spelling and order stable and avoid `_q_` or
+`_a_` in the prefix. The name does not store which word list you used.
+
 The name is an identifier aid, not a secret or a cryptographic token. The
 mapping is reversible by design.

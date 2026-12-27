@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Python 3.15 support.
+- Optional ordered word lists for generating and reading names in other languages.
 
 ## [0.2.0] - 2023-05-28
 ### Changed

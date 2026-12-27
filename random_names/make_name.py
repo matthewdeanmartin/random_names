@@ -1,9 +1,11 @@
 """
-Convert a post id to a english name in a hopefully reversible manner
+Convert a post ID to a repeatable name using English or a custom vocabulary.
 """
 
 # word list ultimately from wictionary
 # https://www.wordexample.com/list/most-common-nouns-english
+import re
+from collections.abc import Sequence
 from typing import Any
 
 from random_names.utils.files_utils import find_file
@@ -37,40 +39,52 @@ def divide_chunks(value: list[Any], number: int) -> Any:
         yield value[index : index + number]
 
 
-def number_from_name(name: str) -> int:
-    """Convert name into number"""
-    initialize()
-    if "_q_" in name:
-        generated_part = name.split("_q_")
-    elif "_a_" in name:
-        generated_part = name.split("_a_")
-    else:
+def _vocabulary(words: Sequence[str] | None) -> Sequence[str]:
+    if words is None:
+        initialize()
+        return NAMES
+
+    if isinstance(words, str) or len(words) < 2:
+        raise ValueError("Supply a sequence of at least two words")
+    if any(
+        not isinstance(word, str) or not word.strip() or "_" in word for word in words
+    ):
+        raise ValueError("Words must be nonempty strings without underscores")
+    if len(set(words)) != len(words):
+        raise ValueError("Words must be unique")
+    return words
+
+
+def number_from_name(name: str, *, words: Sequence[str] | None = None) -> int:
+    """Recover the number using the same ordered words as number_to_name."""
+    vocabulary = _vocabulary(words)
+    # A localized word may itself be "q" or "a". Split only at the first marker.
+    fields = re.split(r"_[qa]_", name, maxsplit=1)
+    if len(fields) != 2:
         raise TypeError("Needs _q_ or _a_ to split prefix from generated name")
 
-    parts = generated_part[1].split("_")
-    if len(parts) == 1:
-        index = NAMES.index(parts[0])
-        return index
-    if len(parts) == 2:
-        index = NAMES.index(parts[1]) * 10000
-        index += NAMES.index(parts[0])
-        return index
-    if len(parts) == 3:
-        index = NAMES.index(parts[2]) * 10000 * 10000
-        index += NAMES.index(parts[1]) * 10000
-        index += NAMES.index(parts[0])
-        return index
-    raise TypeError("Don't know how ot deal with numbers this big.")
+    parts = fields[1].split("_")
+    if words is None and len(parts) > 3:
+        raise TypeError("Don't know how to deal with numbers this big.")
+    result = 0
+    for part in reversed(parts):
+        result = result * len(vocabulary) + vocabulary.index(part)
+    return result
 
 
-def number_to_name(value: int, prefix: str, post_type: str) -> str:
-    """Convert number into repeatable random name"""
-    initialize()
+def number_to_name(
+    value: int, prefix: str, post_type: str, *, words: Sequence[str] | None = None
+) -> str:
+    """Name a nonnegative integer using the supplied words or the English list."""
+    vocabulary = _vocabulary(words)
+    if value < 0:
+        raise ValueError("Expected a nonnegative integer")
+
+    # Least significant word first, as in the original four-digit groups.
     parts = []
-    # posts                            65,448,638 ~ 2021, 10 years worth
-    # 1000 means ~ 3 word names for 1,000,000,000, 1 billion
-    # 10000 means ~ 2 words for       100,000,000, 100 million
-    for chunk in divide_chunks(list(reversed(str(value))), 4):
-        index = int("".join(list(reversed(chunk))))
-        parts.append(NAMES[index])
+    while True:
+        value, index = divmod(value, len(vocabulary))
+        parts.append(vocabulary[index])
+        if value == 0:
+            break
     return "_".join([prefix, post_type] + parts)
